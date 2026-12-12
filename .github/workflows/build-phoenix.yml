@@ -1,0 +1,52 @@
+name: Build Phoenix Patcher
+
+on:
+  workflow_dispatch:
+    inputs:
+      no_experiments:
+        description: "Passar --no-experiments ao patchDesktop.ts"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  patch-desktop:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 24+
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run desktop patcher
+        shell: pwsh
+        run: |
+          if ("${{ inputs.no_experiments }}" -eq "true") {
+            node scripts/patchDesktop.ts --no-experiments
+          } else {
+            node scripts/patchDesktop.ts
+          }
+
+      - name: Upload patched output
+        uses: actions/upload-artifact@v4
+        with:
+          name: discord-phoenix-patched
+          path: |
+            **/DiscordDevelopment.exe
+            !**/node_modules/**
+          if-no-files-found: warn
