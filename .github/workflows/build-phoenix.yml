@@ -3,48 +3,41 @@ name: Build Phoenix Patcher
 on:
   workflow_dispatch:
     inputs:
-      no_experiments:
-        description: "Passar --no-experiments ao patchDesktop.ts"
-        required: false
-        default: "false"
+      target:
+        description: "Plataforma de build"
+        required: true
+        default: "desktop"
         type: choice
         options:
-          - "false"
-          - "true"
+          - "desktop"
+          - "android"
 
 jobs:
-  patch-desktop:
+  build:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
-      - name: Setup Node.js 24+
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-          cache: "pnpm"
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Build Desktop
+        if: ${{ inputs.target == 'desktop' }}
+        run: node scripts/patchDesktop.ts
 
-      - name: Run desktop patcher
-        shell: pwsh
-        run: |
-          if ("${{ inputs.no_experiments }}" -eq "true") {
-            node scripts/patchDesktop.ts --no-experiments
-          } else {
-            node scripts/patchDesktop.ts
-          }
+      - name: Build Android
+        if: ${{ inputs.target == 'android' }}
+        run: node scripts/patchAndroid.ts --architecture arm64_v8a --density xxhdpi --language en --package com.discord.phoenix --output phoenix.apk
 
-      - name: Upload patched output
+      - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: discord-phoenix-patched
+          name: discord-phoenix-${{ inputs.target }}
           path: |
             **/DiscordDevelopment.exe
+            phoenix.apk
             !**/node_modules/**
           if-no-files-found: warn
